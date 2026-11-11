@@ -1,0 +1,503 @@
+// Aluno: Pedro Henrique Lanfredi Moreiras - RA: 10441998 - Higienópolis, Mackenzie 
+
+#include "miniLex.h"
+#include <stdio.h>
+#include <stdlib.h>
+
+
+// variaveis globais do analisador sintatico
+TAtomo lookahead;
+TInfoAtomo info_atomo;
+TInfoAtomo next_info_atomo;
+
+// prototipacao de funcoes
+void programa(); 
+void bloco();
+void declaracao_variaveis();
+void declaracao_de_rotinas();
+void comando_composto();
+void lista_variaveis();
+void declaracao_de_funcao();
+void declaracao_de_procedimento();
+void tipo();
+void parametros_formais();
+void parametro_formal();
+void comando();
+void comando_atribuicao();
+void comando_entrada(); 
+void comando_saida(); 
+void comando_condicional();
+void comando_repeticao();
+void chamada_procedimento();
+void lista_expressao();
+void expressao();
+void operador_relacional();
+void expressao_simples();
+void operador_adicao();
+void termo();
+void operador_multiplicacao();
+void fator();
+void imprime_atomo(TInfoAtomo info);
+
+void consome( TAtomo atomo );
+
+int main(int argc, char *argv[]){
+
+    if (argc != 2) {
+        printf("Uso: %s <arquivo>\n", argv[0]);
+        return 1;
+    }
+
+    FILE *arquivo = fopen(argv[1], "r");
+
+    if (arquivo == NULL) {
+        printf("Erro ao abrir o arquivo: %s\n", argv[1]);
+        return 1;
+    }
+
+    // descobrir tamanho do arquivo 
+    fseek(arquivo, 0, SEEK_END);
+    long tamanho = ftell(arquivo);
+    rewind(arquivo);
+
+    // reservar memória 
+    buffer = malloc((tamanho + 1) * sizeof(char));
+
+    if (buffer == NULL) {
+    printf("Erro ao alocar memoria\n");
+    fclose(arquivo);
+    return 1;
+    }
+
+    buffer_inicio = buffer;
+
+    /* ler arquivo */
+    size_t lidos = fread(buffer, sizeof(char), tamanho, arquivo);
+
+    /* terminar a string */
+    buffer[lidos] = '\0';
+
+    fclose(arquivo);
+
+    // Primeria chamada para inicial o Lookahead
+    info_atomo = obter_atomo();
+    next_info_atomo = obter_atomo();
+
+    while(info_atomo.atomo == COMENTARIO) {
+        imprime_atomo(info_atomo);
+
+        info_atomo = next_info_atomo;
+        next_info_atomo = obter_atomo();
+    }
+    lookahead = info_atomo.atomo;
+
+    if (lookahead == ERRO) {
+    printf("# %d:erro lexico\n", info_atomo.linha);
+    free(buffer_inicio);
+    exit(1);
+}
+
+    programa();
+
+    if (lookahead == EOS) {
+        printf("\n%d linhas analisadas, programa sintaticamente correto\n", contaLinha);
+        free(buffer_inicio);
+    }
+    else {
+         printf("# %d:erro sintatico, esperado [%s] encontrado [%s]\n",
+               info_atomo.linha,
+               strAtomo[EOS],
+               strAtomo[lookahead]);
+        free(buffer_inicio);
+        exit(1);
+    }
+
+    return 0;
+}
+
+// função para imprimir os atomos no terminal 
+void imprime_atomo(TInfoAtomo info) {
+    printf("# %d:%s", info.linha, strAtomo[info.atomo]);
+
+    if (info.atomo == IDENTIFICADOR) {
+        printf(": %s", info.atributo.id);
+    }
+    else if (info.atomo == CONSTINT) {
+        printf(": %d", info.atributo.numero);
+    }
+    else if (info.atomo == CONSTCHAR) {
+        printf(": %c", info.atributo.ch);
+    } 
+
+    printf("\n");
+}
+
+void consome( TAtomo atomo){
+
+    if (lookahead == ERRO) {
+        printf("# %d:erro lexico\n", info_atomo.linha);
+        free(buffer_inicio);
+        exit(1);
+    }
+
+    if( lookahead == atomo ) {
+        imprime_atomo(info_atomo);
+       info_atomo = next_info_atomo;
+       next_info_atomo = obter_atomo();
+
+       while(info_atomo.atomo == COMENTARIO) {
+        imprime_atomo(info_atomo);
+        info_atomo = next_info_atomo;
+        next_info_atomo = obter_atomo();
+       }
+        lookahead = info_atomo.atomo; 
+    }  
+
+    else{
+        // tratador de erros sintáticos 
+        printf("# %d:erro sintatico, esperado [%s] encontrado [%s]\n",
+           info_atomo.linha,
+           strAtomo[atomo],
+           strAtomo[lookahead]);
+           free(buffer_inicio);
+    exit(1);
+    }
+}
+
+// <programa> ::= algoritmo identificador ‘;’ <bloco> ‘.’
+void programa(){
+    consome(ALGORITMO);
+    consome(IDENTIFICADOR);
+    consome(PONTOE_VIRGULA);
+    bloco();
+    consome(PONTO);
+}
+
+// <bloco> ::= <declaração_variáveis> <declaração_de_rotinas> <comando_composto>
+void bloco() {
+    declaracao_variaveis();
+    declaracao_de_rotinas();
+    comando_composto();
+}
+
+// <declaração_variáveis> ::= [ var <lista_variaveis> ‘;’ { <lista_variaveis> ‘;’ } ]
+
+void declaracao_variaveis() {
+    if(lookahead == VAR) {
+        consome(VAR);
+        lista_variaveis();
+        consome(PONTOE_VIRGULA);
+
+        while(lookahead == IDENTIFICADOR) {
+            lista_variaveis();
+            consome(PONTOE_VIRGULA);
+        }
+    }
+    
+}
+
+//<lista_variaveis> ::= identificador { ‘,’ identificador } ‘:’ <tipo>
+void lista_variaveis() {
+    consome(IDENTIFICADOR);
+    while(lookahead == VIRGULA) {
+        consome(VIRGULA);
+        consome(IDENTIFICADOR);
+    }
+    consome(DOIS_PONTOS);
+    tipo();
+}
+
+// <declaracao_de_rotinas> ::= { <declaração_de_função>|<declaração_de_procedimento> }
+void declaracao_de_rotinas() {
+    while(lookahead == FUNCAO || lookahead == PROCEDIMENTO) {
+        if(lookahead == FUNCAO) {
+            declaracao_de_funcao();
+        }
+        else {
+            declaracao_de_procedimento();
+        }
+    }
+}
+
+// <declaração_de_função> ::= funcao <tipo> identificador <parametros_formais> <declaracao_de_variaveis> <comando_composto>
+void declaracao_de_funcao() {
+    consome(FUNCAO);
+    tipo();
+    consome(IDENTIFICADOR);
+    parametros_formais();
+    declaracao_variaveis();
+    comando_composto();
+}
+
+// <declaracao_de_procedimento> ::= procedimento identificador <parametros_formais> <declaracao_de_variaveis> <comando_composto>
+void declaracao_de_procedimento() {
+    consome(PROCEDIMENTO);
+    consome(IDENTIFICADOR);
+    parametros_formais();
+    declaracao_variaveis();
+    comando_composto();
+}
+
+// <tipo> ::= caractere | inteiro | logico
+void tipo() {
+
+    if(lookahead == CARACTERE) {
+        consome(CARACTERE);
+    } else if(lookahead == INTEIRO) {
+        consome(INTEIRO);
+    } else if(lookahead == LOGICO) {
+        consome(LOGICO);
+    } else {
+        printf("# %d:erro sintatico, esperado [tipo] encontrado [%s]\n",
+            info_atomo.linha,
+            strAtomo[lookahead]);
+            free(buffer_inicio);
+    exit(1);
+    }
+}
+
+// <parâmetros_formais> ::= ‘(’ <parâmetro_formal> { ‘;’ parâmetro_formal } ‘)’ |‘(’ ‘)’
+void parametros_formais(){
+    consome(ABR_PARENTESES);
+    if(lookahead != FECH_PARENTESES) {
+        parametro_formal();
+        while (lookahead == PONTOE_VIRGULA)
+        {
+            consome(PONTOE_VIRGULA);
+            parametro_formal();
+        }
+    }
+    consome(FECH_PARENTESES);
+}
+
+// <parâmetro_formal> ::= [var] <lista_variaveis>
+void parametro_formal() {
+    if(lookahead == VAR) {
+        consome(VAR);
+    }
+    lista_variaveis();
+}
+
+// <comando_composto> ::= inicio <comando> { ‘;’ <comando> } fim
+void comando_composto() {
+    consome(INICIO);
+    comando();
+    while (lookahead == PONTOE_VIRGULA)
+    {
+        consome(PONTOE_VIRGULA);
+        comando();
+    }
+    consome(FIM);
+}
+
+/* <comando> ::= <comando_atribuição> |
+<comando_entrada> |
+<comando_saida> |
+<comando_condicional> |
+<comando_repeticao> |
+<chamada_procedimento> |
+<comando_composto> */
+void comando() {
+
+    if(lookahead == INICIO) {
+        comando_composto();
+    }
+    else if(lookahead == LEIA) {
+        comando_entrada();
+    } else if(lookahead == ESCREVA){
+        comando_saida();
+    } else if(lookahead == SE) {
+        comando_condicional();
+    } else if(lookahead == ENQUANTO) {
+        comando_repeticao();
+    } else if(lookahead == IDENTIFICADOR) {
+        if(next_info_atomo.atomo == ATRIBUICAO) {
+            comando_atribuicao();
+        } else {
+            chamada_procedimento();
+        }
+    } else {
+        printf("Erro sintatico: esperado [comando] encontrado [%s]\n",
+           strAtomo[lookahead]);
+           free(buffer_inicio);
+    exit(1);
+    }
+}
+
+// <comando_atribuição> ::= identificador ‘:=’ <expressão>
+void comando_atribuicao() {
+    consome(IDENTIFICADOR);
+    consome(ATRIBUICAO);
+    expressao();
+}
+
+// <comando_entrada> ::= leia ‘(’ identificador { ‘,’ identificador } ‘)’
+void comando_entrada() {
+    consome(LEIA);
+    consome(ABR_PARENTESES);
+    consome(IDENTIFICADOR);
+    while (lookahead == VIRGULA)
+    {
+        consome(VIRGULA);
+        consome(IDENTIFICADOR);
+    }
+    consome(FECH_PARENTESES);
+    
+}
+
+// <comando_saida> ::= escreva ‘(’ <lista_expressão> ‘)’
+void comando_saida() {
+    consome(ESCREVA);
+    consome(ABR_PARENTESES);
+    lista_expressao();
+    consome(FECH_PARENTESES);
+}
+
+// <comando_condicional> ::= se <expressão> entao <comando> [ senao <comando> ]
+void comando_condicional() {
+    consome(SE);
+    expressao();
+    consome(ENTAO);
+    comando();
+    if(lookahead == SENAO) {
+        consome(SENAO);
+        comando();
+    }
+}
+
+// <comando_repeticao> ::= enquanto <expressão> faca <comando>
+void comando_repeticao() {
+    consome(ENQUANTO);
+    expressao();
+    consome(FACA);
+    comando();
+}
+
+// <chamada_procedimento> ::= identificador [ ‘(’ <lista_expressão> ‘)’ ]
+void chamada_procedimento() {
+    consome(IDENTIFICADOR);
+    if(lookahead == ABR_PARENTESES) {
+        consome(ABR_PARENTESES);
+        lista_expressao();
+        consome(FECH_PARENTESES);
+    }
+}
+
+// <lista_expressão> ::= <expressão> { ‘,’ <expressão> }
+void lista_expressao() {
+    expressao();
+    while(lookahead == VIRGULA) {
+        consome(VIRGULA);
+        expressao();
+    }
+}
+
+// <expressão> ::= <expressão_simples> [ <operador_relacional> <expressão_simples> ]
+void expressao() {
+    expressao_simples();
+    if(lookahead == DIFERENTE || lookahead == MENOR || lookahead == MENOR_IGUAL || lookahead == MAIOR_IGUAL || lookahead == MAIOR || lookahead == IGUAL) {
+        operador_relacional();
+        expressao_simples();
+    }
+}
+
+// <operador_relacional> ::= ‘<>’ | ‘<’ | ‘<=’ | ‘>=’ | ‘>’ | ‘=’
+void operador_relacional() {
+
+    if(lookahead == DIFERENTE) {
+        consome(DIFERENTE);
+    } else if(lookahead == MENOR) {
+        consome(MENOR);
+    } else if(lookahead == MENOR_IGUAL) {
+        consome(MENOR_IGUAL);
+    } else if(lookahead == MAIOR_IGUAL) {
+        consome(MAIOR_IGUAL);
+    } else if(lookahead == MAIOR) {
+        consome(MAIOR);
+    } else if(lookahead == IGUAL) {
+        consome(IGUAL);
+    }
+}
+
+// <expressão_simples> ::= <termo> { <operador_adição> <termo> }
+void expressao_simples() {
+    termo();
+    while (lookahead == SOMA || lookahead == SUBTR || lookahead == MOD || lookahead == OU)
+    {
+        operador_adicao();
+        termo();
+    }
+    
+}
+
+// <operador_adição> ::= ‘+’ | ‘-’ | mod | ou
+void operador_adicao() {
+
+    if(lookahead == SOMA) {
+        consome(SOMA);
+    } else if(lookahead == SUBTR) {
+        consome(SUBTR);
+    } else if(lookahead == MOD) {
+        consome(MOD);
+    } else if (lookahead == OU) {
+        consome(OU);
+    }
+}
+
+// <termo> ::= <fator> { <operador_multiplicação> <fator> }
+void termo() {
+    fator();
+    while (lookahead == MULT || lookahead == DIV || lookahead == E)
+    {
+        operador_multiplicacao();
+        fator();
+    }
+    
+}
+
+// <operador_multiplicação> ::= ‘*’ | div | e
+void operador_multiplicacao() {
+
+    if(lookahead == MULT) {
+        consome(MULT);
+    } else if(lookahead == DIV) {
+        consome(DIV);
+    } else if(lookahead == E) {
+        consome(E);
+    }
+}
+
+// <fator> ::= identificador [ ‘(’ <lista_expressão> ‘)’ ] | constint | constchar |‘(’ <expressão> ‘)’ | ( ‘+’ | ‘-’ | nao ) <fator> | verdadeiro | falso
+
+void fator() {
+
+    if(lookahead == IDENTIFICADOR) {
+        consome(IDENTIFICADOR);
+        if(lookahead == ABR_PARENTESES) {
+            consome(ABR_PARENTESES);
+            lista_expressao();
+            consome(FECH_PARENTESES);
+        } 
+    } else if(lookahead == CONSTINT) {
+        consome(CONSTINT);
+    } else if(lookahead == CONSTCHAR) {
+        consome(CONSTCHAR);
+    } else if(lookahead == ABR_PARENTESES) {
+        consome(ABR_PARENTESES);
+        expressao();
+        consome(FECH_PARENTESES);
+    } else if(lookahead == SOMA || lookahead == SUBTR || lookahead == NAO) {
+        consome(lookahead);
+        fator();
+    } else if(lookahead == VERDADEIRO) {
+        consome(VERDADEIRO);
+    } else if(lookahead == FALSO) {
+        consome(FALSO);
+    } else {
+        printf("# %d:erro sintatico, esperado [fator] encontrado [%s]\n",
+               info_atomo.linha,
+               strAtomo[lookahead]);
+               free(buffer_inicio);
+        exit(1);
+    }
+}
