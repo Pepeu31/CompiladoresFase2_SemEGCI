@@ -5,9 +5,18 @@
 
 #define PRIME_NUMER 211 // numero primo para reduzir colisoes
 
+typedef enum Categoria {
+    Variavel,
+    Parametro,
+    Funcao,
+    Procedimento
+}Category;
+
 typedef struct _TNo{
     char ID[16];
-    int endereço;
+    int endereco;
+    Category categoria;
+    int escopo;
     // aqui você deve declarar os outros campos que julgar necessário para
     // armazenar os identificadores
     struct _TNo *prox;
