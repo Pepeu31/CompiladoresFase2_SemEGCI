@@ -146,3 +146,29 @@ int obterProximoEndereco(Category categoria) {
 
     return proximoEnderecoLocal++;
 }
+
+void entrarEscopo() {
+    escopoAtual = proximoEscopo++;
+    proximoEnderecoLocal = 0;
+}
+
+void sairEscopo() {
+    escopoAtual = 0;
+    proximoEnderecoLocal = 0;
+}
+
+void declaraIdentificador(char *id, Category categoria) {
+
+    int endereco = -1;
+
+    if (categoria == Variavel || categoria == Parametro) {
+        endereco = obterProximoEndereco(categoria);
+    }
+
+    insereIdentificador(
+        id,
+        categoria,
+        escopoAtual,
+        endereco
+    );
+}
