@@ -33,4 +33,17 @@ void insereIdentificador(char *id, Category categoria, int escopo, int endereco)
 void imprimeTabSimbolos(void);
 void liberaTabSimbolos(void);
 
+void entrarEscopo(void);
+void sairEscopo(void);
+void declaraIdentificador(
+    char *id,
+    Category categoria
+);
+
+int obterProximoEndereco(Category categoria);
 int hashMack(char *s);
+int escopoAtual = 0;
+int proximoEscopo = 1;
+
+int proximoEnderecoGlobal = 0;
+int proximoEnderecoLocal = 0;

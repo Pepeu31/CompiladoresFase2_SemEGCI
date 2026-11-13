@@ -137,3 +137,12 @@ for(int i = 0; i < PRIME_NUMER; i++) {
         tabelaSimbolos.entradas[i] = NULL;
     }
 }
+
+int obterProximoEndereco(Category categoria) {
+
+    if (escopoAtual == 0) {
+        return proximoEnderecoGlobal++;
+    }
+
+    return proximoEnderecoLocal++;
+}
