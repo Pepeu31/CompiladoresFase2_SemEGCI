@@ -25,3 +25,12 @@ typedef struct _TNo{
 typedef struct {
     TNo *entradas[PRIME_NUMER];
 }TTabelaSimbolos;
+
+// declaração das funções 
+void iniciarTabelaSimbolos(void);
+TNo *pesquisaIdentificador(char *id, int escopoAtual);
+void insereIdentificador(char *id, Category categoria, int escopo, int endereco);
+void imprimeTabSimbolos(void);
+void liberaTabSimbolos(void);
+
+int hashMack(char *s);

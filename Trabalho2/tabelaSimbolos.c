@@ -18,7 +18,7 @@ void iniciarTabelaSimbolos() {
 }
 
 // Função que pesquisa identificadores globais e locais no código 
-void pesquisaIdentificador(char *id, int escopoAtual) {
+TNo *pesquisaIdentificador(char *id, int escopoAtual) {
     int hash = hashMack(id);
 
     // obtendo o início da lista
@@ -55,13 +55,21 @@ void pesquisaIdentificador(char *id, int escopoAtual) {
     return NULL;
 }
 
+// Função que insere os valores na tabela de símbolos/hash
 void insereIdentificador(char *id, Category categoria, int escopo, int endereco) {
+     // verifica se o tamanho do vetor é de 16 caracteres.
+    if (strlen(id) > 15) {
+        printf("Erro: identificador excede o limite permitido.\n");
+        exit(1);
+    }
+
+    // calculando o hash
     int hash = hashMack(id);
     TNo *atual = tabelaSimbolos.entradas[hash];
 
     while (atual != NULL) {
-        if (strcmp(atual->ID, id) == 0) {
-            printf("\n#%2d:erro semantico, identifcador '%s' ja declarada\n", info_atomo.linha, id);
+        if (strcmp(atual->ID, id) == 0 && atual->escopo == escopo) {
+            printf("\n#%d: erro semantico: identificador '%s' ja declarado\n",info_atomo.linha, id);
             exit(1);
         }
         atual = atual->prox;
@@ -85,4 +93,47 @@ void insereIdentificador(char *id, Category categoria, int escopo, int endereco)
     novo->prox = tabelaSimbolos.entradas[hash];
 
     tabelaSimbolos.entradas[hash] = novo;
+}
+
+// Função que imprime as informações dos elementos presentes na tabela de símbolos
+void imprimeTabSimbolos() {
+   printf("\nTABELA DE SIMBOLOS\n");
+
+    for(int i = 0; i < PRIME_NUMER; i++) {
+        TNo *atual = tabelaSimbolos.entradas[i];
+
+        while(atual != NULL) {
+            printf("Entrada: [%d] | ID: %s | ", i, atual->ID);
+
+            if(atual->categoria == Variavel) {
+                printf("Categoria: Variavel | ");
+            }
+            else if(atual->categoria == Parametro) {
+                printf("Categoria: Parametro | ");
+            }
+            else if(atual->categoria == Funcao) {
+                printf("Categoria: Funcao | ");
+            }
+            else if(atual->categoria == Procedimento) {
+                printf("Categoria: Procedimento | ");
+            }
+            printf("\n");
+            atual = atual->prox;
+        }
+    }
+}
+
+// Função para a liberação de memória da tabela de símbolos
+void liberaTabSimbolos() {
+for(int i = 0; i < PRIME_NUMER; i++) {
+        TNo *atual = tabelaSimbolos.entradas[i];
+
+        while(atual != NULL) {
+            TNo *temp = atual;
+            atual = atual->prox;
+            free(temp);
+        }
+
+        tabelaSimbolos.entradas[i] = NULL;
+    }
 }
