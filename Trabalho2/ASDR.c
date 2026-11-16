@@ -1,6 +1,7 @@
 // Aluno: Pedro Henrique Lanfredi Moreiras - RA: 10441998 - Higienópolis, Mackenzie 
 
 #include "miniLex.h"
+#include "tabelaSimbolos.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -48,10 +49,13 @@ int main(int argc, char *argv[]){
         return 1;
     }
 
+    iniciarTabelaSimbolos();
+
     FILE *arquivo = fopen(argv[1], "r");
 
     if (arquivo == NULL) {
         printf("Erro ao abrir o arquivo: %s\n", argv[1]);
+        liberaTabSimbolos();
         return 1;
     }
 
@@ -66,6 +70,7 @@ int main(int argc, char *argv[]){
     if (buffer == NULL) {
     printf("Erro ao alocar memoria\n");
     fclose(arquivo);
+    liberaTabSimbolos();
     return 1;
     }
 
@@ -94,6 +99,7 @@ int main(int argc, char *argv[]){
     if (lookahead == ERRO) {
     printf("# %d:erro lexico\n", info_atomo.linha);
     free(buffer_inicio);
+    liberaTabSimbolos();
     exit(1);
 }
 
@@ -101,13 +107,21 @@ int main(int argc, char *argv[]){
 
     if (lookahead == EOS) {
         printf("\n%d linhas analisadas, programa sintaticamente correto\n", contaLinha);
+        
+        imprimeTabSimbolos();
+
+        liberaTabSimbolos();
         free(buffer_inicio);
+
+
     }
     else {
          printf("# %d:erro sintatico, esperado [%s] encontrado [%s]\n",
                info_atomo.linha,
                strAtomo[EOS],
                strAtomo[lookahead]);
+
+        liberaTabSimbolos();
         free(buffer_inicio);
         exit(1);
     }
