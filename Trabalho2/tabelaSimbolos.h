@@ -27,23 +27,23 @@ typedef struct {
 }TTabelaSimbolos;
 
 // declaração das funções 
-void iniciarTabelaSimbolos(void);
+void iniciarTabelaSimbolos();
 TNo *pesquisaIdentificador(char *id, int escopoAtual);
 void insereIdentificador(char *id, Category categoria, int escopo, int endereco);
-void imprimeTabSimbolos(void);
-void liberaTabSimbolos(void);
+void imprimeTabSimbolos();
+void liberaTabSimbolos();
 
-void entrarEscopo(void);
-void sairEscopo(void);
+void entrarEscopo();
+void sairEscopo();
 void declaraIdentificador(
     char *id,
     Category categoria
 );
 
-int obterProximoEndereco(Category categoria);
+int obterProximoEndereco();
 int hashMack(char *s);
-int escopoAtual = 0;
-int proximoEscopo = 1;
 
-int proximoEnderecoGlobal = 0;
-int proximoEnderecoLocal = 0;
+extern int escopoAtual;
+extern int proximoEscopo;
+extern int proximoEnderecoGlobal;
+extern int proximoEnderecoLocal;

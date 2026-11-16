@@ -10,11 +10,26 @@
 TTabelaSimbolos tabelaSimbolos;
 extern TInfoAtomo info_atomo;
 
+// Definindo as variáveis globais
+int escopoAtual = 0;
+int proximoEscopo = 1;
+
+int proximoEnderecoGlobal = 0;
+int proximoEnderecoLocal = 0;
+
+
 // Função que inicializa a tabela de símbolos
 void iniciarTabelaSimbolos() {
-    for(int i = 0; i < PRIME_NUMER; i++) {
+   for (int i = 0; i < PRIME_NUMER; i++) {
         tabelaSimbolos.entradas[i] = NULL;
     }
+
+    escopoAtual = 0;
+    proximoEscopo = 1;
+
+    proximoEnderecoGlobal = 0;
+    proximoEnderecoLocal = 0;
+
 }
 
 // Função que pesquisa identificadores globais e locais no código 
@@ -105,19 +120,29 @@ void imprimeTabSimbolos() {
         while(atual != NULL) {
             printf("Entrada: [%d] | ID: %s | ", i, atual->ID);
 
-            if(atual->categoria == Variavel) {
-                printf("Categoria: Variavel | ");
+            switch (atual->categoria) {
+
+                case Variavel:
+                    printf("Categoria: Variavel | ");
+                    printf("Endereco: %d | ", atual->endereco);
+                    break;
+
+                case Parametro:
+                    printf("Categoria: Parametro | ");
+                    printf("Endereco: %d | ", atual->endereco);
+                    break;
+
+                case Funcao:
+                    printf("Categoria: Funcao | ");
+                    break;
+
+                case Procedimento:
+                    printf("Categoria: Procedimento | ");
+                    break;
             }
-            else if(atual->categoria == Parametro) {
-                printf("Categoria: Parametro | ");
-            }
-            else if(atual->categoria == Funcao) {
-                printf("Categoria: Funcao | ");
-            }
-            else if(atual->categoria == Procedimento) {
-                printf("Categoria: Procedimento | ");
-            }
-            printf("\n");
+
+            printf("Escopo: %d\n", atual->escopo);
+
             atual = atual->prox;
         }
     }
@@ -138,7 +163,7 @@ for(int i = 0; i < PRIME_NUMER; i++) {
     }
 }
 
-int obterProximoEndereco(Category categoria) {
+int obterProximoEndereco() {
 
     if (escopoAtual == 0) {
         return proximoEnderecoGlobal++;
@@ -159,10 +184,10 @@ void sairEscopo() {
 
 void declaraIdentificador(char *id, Category categoria) {
 
-    int endereco = -1;
+   int endereco = -1;
 
     if (categoria == Variavel || categoria == Parametro) {
-        endereco = obterProximoEndereco(categoria);
+        endereco = obterProximoEndereco();
     }
 
     insereIdentificador(
