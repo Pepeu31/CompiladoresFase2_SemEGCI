@@ -163,6 +163,7 @@ for(int i = 0; i < PRIME_NUMER; i++) {
     }
 }
 
+// Função que obtém o próximo endereço de memória disponível baseado no escopo (local ou global)
 int obterProximoEndereco() {
 
     if (escopoAtual == 0) {
@@ -172,16 +173,19 @@ int obterProximoEndereco() {
     return proximoEnderecoLocal++;
 }
 
+// Função responsável para entrar em um próximo escopo (local ou global)
 void entrarEscopo() {
     escopoAtual = proximoEscopo++;
     proximoEnderecoLocal = 0;
 }
 
+// Função responsável para sair do escopo atual e retornar ao anterior (local ou global)
 void sairEscopo() {
     escopoAtual = 0;
     proximoEnderecoLocal = 0;
 }
 
+// Função que declara um identificador na tabela de símbolos
 void declaraIdentificador(char *id, Category categoria) {
 
    int endereco = -1;
@@ -190,6 +194,7 @@ void declaraIdentificador(char *id, Category categoria) {
         endereco = obterProximoEndereco();
     }
 
+    // inserindo o identificador na tabela de símbolos, jutno de seu nome, categoria, escopo e endereço.
     insereIdentificador(
         id,
         categoria,
