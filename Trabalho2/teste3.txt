@@ -1,0 +1,9 @@
+algoritmo teste;
+
+var
+    x: inteiro;
+    x: inteiro;
+
+inicio
+    escreva(10)
+fim.
