@@ -1,6 +1,7 @@
 // Aluno: Pedro Henrique Lanfredi Moreiras - RA: 10441998 - Higienópolis, Mackenzie 
 
 #include "miniLex.h"
+#include "tabelaSimbolos.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -16,7 +17,7 @@ void bloco();
 void declaracao_variaveis();
 void declaracao_de_rotinas();
 void comando_composto();
-void lista_variaveis();
+void lista_variaveis(Category categoria);
 void declaracao_de_funcao();
 void declaracao_de_procedimento();
 void tipo();
@@ -48,10 +49,13 @@ int main(int argc, char *argv[]){
         return 1;
     }
 
+    iniciarTabelaSimbolos();
+
     FILE *arquivo = fopen(argv[1], "r");
 
     if (arquivo == NULL) {
         printf("Erro ao abrir o arquivo: %s\n", argv[1]);
+        liberaTabSimbolos();
         return 1;
     }
 
@@ -66,6 +70,7 @@ int main(int argc, char *argv[]){
     if (buffer == NULL) {
     printf("Erro ao alocar memoria\n");
     fclose(arquivo);
+    liberaTabSimbolos();
     return 1;
     }
 
@@ -94,6 +99,7 @@ int main(int argc, char *argv[]){
     if (lookahead == ERRO) {
     printf("# %d:erro lexico\n", info_atomo.linha);
     free(buffer_inicio);
+    liberaTabSimbolos();
     exit(1);
 }
 
@@ -101,13 +107,21 @@ int main(int argc, char *argv[]){
 
     if (lookahead == EOS) {
         printf("\n%d linhas analisadas, programa sintaticamente correto\n", contaLinha);
+        
+        imprimeTabSimbolos();
+
+        liberaTabSimbolos();
         free(buffer_inicio);
+
+
     }
     else {
          printf("# %d:erro sintatico, esperado [%s] encontrado [%s]\n",
                info_atomo.linha,
                strAtomo[EOS],
                strAtomo[lookahead]);
+
+        liberaTabSimbolos();
         free(buffer_inicio);
         exit(1);
     }
@@ -185,11 +199,11 @@ void bloco() {
 void declaracao_variaveis() {
     if(lookahead == VAR) {
         consome(VAR);
-        lista_variaveis();
+        lista_variaveis(Variavel);
         consome(PONTOE_VIRGULA);
 
         while(lookahead == IDENTIFICADOR) {
-            lista_variaveis();
+            lista_variaveis(Variavel);
             consome(PONTOE_VIRGULA);
         }
     }
@@ -197,14 +211,54 @@ void declaracao_variaveis() {
 }
 
 //<lista_variaveis> ::= identificador { ‘,’ identificador } ‘:’ <tipo>
-void lista_variaveis() {
+void lista_variaveis(Category categoria) {
+    char identificadores[100][16];
+    int quantidade = 0;
+
+    // verifica se a quantidade de identificadores exedeu o seu limite maximo (no caso, de 0 até 99))
+    if (quantidade >= 100) {
+    printf("# %d: erro: quantidade excessiva de identificadores\n",
+           info_atomo.linha);
+
+    free(buffer_inicio);
+    liberaTabSimbolos();
+    exit(1);
+    }
+
+    // reconhece e armazena o primeiro identificador
+    strcpy(identificadores[quantidade], info_atomo.atributo.id);
+    quantidade++;
+
     consome(IDENTIFICADOR);
-    while(lookahead == VIRGULA) {
+
+    // reconhece os demais identificadores
+    while (lookahead == VIRGULA) {
+
         consome(VIRGULA);
+
+        if (quantidade >= 100) {
+            printf("# %d: erro: quantidade excessiva de identificadores\n",
+            info_atomo.linha);
+
+            free(buffer_inicio);
+            liberaTabSimbolos();
+            exit(1);
+        }
+
+        strcpy(identificadores[quantidade], info_atomo.atributo.id);
+        quantidade++;
+
         consome(IDENTIFICADOR);
     }
+
+    // Reconhece os dois pontos e o tipo
     consome(DOIS_PONTOS);
     tipo();
+
+    // declara e insere os identificadores na tabela de símbolos
+    for (int i = 0; i < quantidade; i++) {
+        declaraIdentificador(identificadores[i], categoria);
+    }
 }
 
 // <declaracao_de_rotinas> ::= { <declaração_de_função>|<declaração_de_procedimento> }
@@ -221,21 +275,37 @@ void declaracao_de_rotinas() {
 
 // <declaração_de_função> ::= funcao <tipo> identificador <parametros_formais> <declaracao_de_variaveis> <comando_composto>
 void declaracao_de_funcao() {
+    char nomeFuncao[16];
+
     consome(FUNCAO);
     tipo();
+
+    strcpy(nomeFuncao, info_atomo.atributo.id);
     consome(IDENTIFICADOR);
+    declaraIdentificador(nomeFuncao, Funcao);
+
+    entrarEscopo();
     parametros_formais();
     declaracao_variaveis();
     comando_composto();
+    sairEscopo();
 }
 
 // <declaracao_de_procedimento> ::= procedimento identificador <parametros_formais> <declaracao_de_variaveis> <comando_composto>
 void declaracao_de_procedimento() {
+    char nomeProcedimento[16];
+
     consome(PROCEDIMENTO);
+
+    strcpy(nomeProcedimento, info_atomo.atributo.id);
     consome(IDENTIFICADOR);
+    declaraIdentificador(nomeProcedimento, Procedimento);
+
+    entrarEscopo();
     parametros_formais();
     declaracao_variaveis();
     comando_composto();
+    sairEscopo();
 }
 
 // <tipo> ::= caractere | inteiro | logico
@@ -275,7 +345,7 @@ void parametro_formal() {
     if(lookahead == VAR) {
         consome(VAR);
     }
-    lista_variaveis();
+    lista_variaveis(Parametro);
 }
 
 // <comando_composto> ::= inicio <comando> { ‘;’ <comando> } fim
@@ -326,6 +396,35 @@ void comando() {
 
 // <comando_atribuição> ::= identificador ‘:=’ <expressão>
 void comando_atribuicao() {
+    // guardando o nome do identificador antes de consumir ele
+    char id[16];
+    strcpy(id, info_atomo.atributo.id);
+
+    // verificando se o identificador foi realmente declarado
+    TNo *identificador = pesquisaIdentificador(id, escopoAtual);
+
+    if (identificador == NULL) {
+        printf("# %d: erro semantico: identificador '%s' nao declarado\n",
+               info_atomo.linha, id);
+
+        free(buffer_inicio);
+        liberaTabSimbolos();
+        exit(1);
+    }
+
+    // verificando se é uma variável ou um parâmetro
+    if (identificador->categoria != Variavel &&
+        identificador->categoria != Parametro) {
+
+        printf("# %d: erro semantico: identificador '%s' nao pode receber atribuicao\n",
+               info_atomo.linha, id);
+
+        free(buffer_inicio);
+        liberaTabSimbolos();
+        exit(1);
+    }
+
+
     consome(IDENTIFICADOR);
     consome(ATRIBUICAO);
     expressao();
@@ -333,14 +432,68 @@ void comando_atribuicao() {
 
 // <comando_entrada> ::= leia ‘(’ identificador { ‘,’ identificador } ‘)’
 void comando_entrada() {
+    char id[16];
+    TNo *identificador;
+
     consome(LEIA);
     consome(ABR_PARENTESES);
+
+    // verifica o primeiro identificador
+    strcpy(id, info_atomo.atributo.id);
+
+    identificador = pesquisaIdentificador(id, escopoAtual);
+
+    if (identificador == NULL) {
+        printf("# %d: erro semantico: identificador '%s' nao declarado\n",
+               info_atomo.linha, id);
+
+        free(buffer_inicio);
+        liberaTabSimbolos();
+        exit(1);
+    }
+
+    if (identificador->categoria != Variavel &&
+        identificador->categoria != Parametro) {
+        printf("# %d: erro semantico: identificador '%s' nao pode ser utilizado em leia()\n",
+               info_atomo.linha, id);
+
+        free(buffer_inicio);
+        liberaTabSimbolos();
+        exit(1);
+    }
+
     consome(IDENTIFICADOR);
-    while (lookahead == VIRGULA)
-    {
+
+    // verifica os demais identificadores
+    while (lookahead == VIRGULA) {
         consome(VIRGULA);
+
+        strcpy(id, info_atomo.atributo.id);
+
+        identificador = pesquisaIdentificador(id, escopoAtual);
+
+        if (identificador == NULL) {
+            printf("# %d: erro semantico: identificador '%s' nao declarado\n",
+                   info_atomo.linha, id);
+
+            free(buffer_inicio);
+            liberaTabSimbolos();
+            exit(1);
+        }
+
+        if (identificador->categoria != Variavel &&
+            identificador->categoria != Parametro) {
+            printf("# %d: erro semantico: identificador '%s' nao pode ser utilizado em leia()\n",
+                   info_atomo.linha, id);
+
+            free(buffer_inicio);
+            liberaTabSimbolos();
+            exit(1);
+        }
+
         consome(IDENTIFICADOR);
     }
+
     consome(FECH_PARENTESES);
     
 }
@@ -375,7 +528,33 @@ void comando_repeticao() {
 
 // <chamada_procedimento> ::= identificador [ ‘(’ <lista_expressão> ‘)’ ]
 void chamada_procedimento() {
+    char id[16];
+    strcpy(id, info_atomo.atributo.id);
+
+    // verifica se o identificador foi realmente declarado
+    TNo *identificador = pesquisaIdentificador(id, escopoAtual);
+
+    if (identificador == NULL) {
+        printf("# %d: erro semantico: identificador '%s' nao declarado\n",
+               info_atomo.linha, id);
+
+        free(buffer_inicio);
+        liberaTabSimbolos();
+        exit(1);
+    }
+
+    // verifica se o identificador é um procedimento
+    if (identificador->categoria != Procedimento) {
+        printf("# %d: erro semantico: identificador '%s' nao e um procedimento\n",
+               info_atomo.linha, id);
+
+        free(buffer_inicio);
+        liberaTabSimbolos();
+        exit(1);
+    }
+
     consome(IDENTIFICADOR);
+
     if(lookahead == ABR_PARENTESES) {
         consome(ABR_PARENTESES);
         lista_expressao();
@@ -471,13 +650,52 @@ void operador_multiplicacao() {
 
 void fator() {
 
-    if(lookahead == IDENTIFICADOR) {
-        consome(IDENTIFICADOR);
-        if(lookahead == ABR_PARENTESES) {
+   if(lookahead == IDENTIFICADOR) {
+
+    char id[16];
+    strcpy(id, info_atomo.atributo.id);
+
+    TNo *identificador = pesquisaIdentificador(id, escopoAtual);
+
+    if (identificador == NULL) {
+        printf("# %d: erro semantico: identificador '%s' nao declarado\n",
+               info_atomo.linha, id);
+
+        free(buffer_inicio);
+        liberaTabSimbolos();
+        exit(1);
+    }
+
+    consome(IDENTIFICADOR);
+
+    if (lookahead == ABR_PARENTESES) {
+
+            // Apenas funções podem ser utilizadas como fatores com chamada
+            if (identificador->categoria != Funcao) {
+                printf("# %d: erro semantico: identificador '%s' nao e uma funcao\n",
+                       info_atomo.linha, id);
+
+                free(buffer_inicio);
+                liberaTabSimbolos();
+                exit(1);
+            }
+
             consome(ABR_PARENTESES);
             lista_expressao();
             consome(FECH_PARENTESES);
-        } 
+        }
+
+        // Sem um parênteses, pode ser variável ou parâmetro
+        else if (identificador->categoria != Variavel &&
+                 identificador->categoria != Parametro) {
+
+            printf("# %d: erro semantico: identificador '%s' nao pode ser utilizado como variavel\n",
+                   info_atomo.linha, id);
+
+            free(buffer_inicio);
+            liberaTabSimbolos();
+            exit(1);
+        }
     } else if(lookahead == CONSTINT) {
         consome(CONSTINT);
     } else if(lookahead == CONSTCHAR) {
@@ -498,6 +716,7 @@ void fator() {
                info_atomo.linha,
                strAtomo[lookahead]);
                free(buffer_inicio);
+               liberaTabSimbolos();
         exit(1);
     }
 }
