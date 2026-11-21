@@ -4,6 +4,7 @@
 #include "tabelaSimbolos.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 
 // variaveis globais do analisador sintatico
