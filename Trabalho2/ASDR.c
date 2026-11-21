@@ -89,7 +89,7 @@ int main(int argc, char *argv[]){
     next_info_atomo = obter_atomo();
 
     while(info_atomo.atomo == COMENTARIO) {
-        imprime_atomo(info_atomo);
+        // imprime_atomo(info_atomo);
 
         info_atomo = next_info_atomo;
         next_info_atomo = obter_atomo();
@@ -155,12 +155,12 @@ void consome( TAtomo atomo){
     }
 
     if( lookahead == atomo ) {
-        imprime_atomo(info_atomo);
+        // imprime_atomo(info_atomo);
        info_atomo = next_info_atomo;
        next_info_atomo = obter_atomo();
 
        while(info_atomo.atomo == COMENTARIO) {
-        imprime_atomo(info_atomo);
+        // imprime_atomo(info_atomo);
         info_atomo = next_info_atomo;
         next_info_atomo = obter_atomo();
        }
@@ -180,11 +180,14 @@ void consome( TAtomo atomo){
 
 // <programa> ::= algoritmo identificador ‘;’ <bloco> ‘.’
 void programa(){
+    printf("INPP\n");
+
     consome(ALGORITMO);
     consome(IDENTIFICADOR);
     consome(PONTOE_VIRGULA);
     bloco();
     consome(PONTO);
+    printf("PARA\n");
 }
 
 // <bloco> ::= <declaração_variáveis> <declaração_de_rotinas> <comando_composto>
@@ -565,9 +568,11 @@ void chamada_procedimento() {
 // <lista_expressão> ::= <expressão> { ‘,’ <expressão> }
 void lista_expressao() {
     expressao();
+    printf("IMPR\n");
     while(lookahead == VIRGULA) {
         consome(VIRGULA);
         expressao();
+        printf("IMPR\n");
     }
 }
 
@@ -697,6 +702,7 @@ void fator() {
             exit(1);
         }
     } else if(lookahead == CONSTINT) {
+        printf("CRCT %d\n", info_atomo.atributo.numero);
         consome(CONSTINT);
     } else if(lookahead == CONSTCHAR) {
         consome(CONSTCHAR);
