@@ -1,0 +1,10 @@
+algoritmo teste06;
+
+procedimento mostrar(valor: inteiro)
+inicio
+    escreva(valor)
+fim
+
+inicio
+    mostrar(50)
+fim.

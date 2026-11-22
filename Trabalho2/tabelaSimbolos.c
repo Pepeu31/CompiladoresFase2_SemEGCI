@@ -17,7 +17,7 @@ int proximoEscopo = 1;
 
 int proximoEnderecoGlobal = 0;
 int proximoEnderecoLocal = 0;
-int proximoEnderecoParametro = -3;
+int proximoEnderecoParametro = 0;
 int nivelMepa = 0;
 
 // Controle dos escopos
@@ -41,7 +41,7 @@ void iniciarTabelaSimbolos() {
 
     proximoEnderecoGlobal = 0;
     proximoEnderecoLocal = 0;
-    proximoEnderecoParametro = -3;
+    proximoEnderecoParametro = 0;
 
     nivelMepa = 0;
     topoEscopo = 0;
@@ -221,7 +221,7 @@ void entrarEscopo() {
     escopoAtual = proximoEscopo++;
 
     proximoEnderecoLocal = 0;
-    proximoEnderecoParametro = -3;
+    proximoEnderecoParametro = 0;
 }
 
 // Função responsável para sair do escopo atual e retornar ao anterior (local ou global)

@@ -1,21 +1,17 @@
-algoritmo teste3;
-
+algoritmo teste03;
 var
-    a, b, resultado: inteiro;
-
-procedimento calcular()
-var
-    x, y: inteiro;
-inicio
-    x := 20;
-    y := 3;
-    resultado := x + y * 2;
-    escreva(x, y, resultado)
-fim
-
+    a, b: inteiro;
 inicio
     a := 10;
-    b := 5;
-    calcular();
-    escreva(a, b, resultado)
+    b := 20;
+
+    se a < b entao
+        escreva(a)
+    senao
+        escreva(b);
+
+    se a = b entao
+        escreva(a)
+    senao
+        escreva(b)
 fim.
