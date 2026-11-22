@@ -10,12 +10,21 @@
 TTabelaSimbolos tabelaSimbolos;
 extern TInfoAtomo info_atomo;
 
+
 // Definindo as variáveis globais
 int escopoAtual = 0;
 int proximoEscopo = 1;
 
 int proximoEnderecoGlobal = 0;
 int proximoEnderecoLocal = 0;
+int proximoEnderecoParametro = -3;
+int nivelMepa = 0;
+
+// Controle dos escopos
+#define MAX_ESCOPOS 100
+
+int escoposAnteriores[MAX_ESCOPOS];
+int topoEscopo = 0;
 
 
 // Função que inicializa a tabela de símbolos
@@ -29,7 +38,10 @@ void iniciarTabelaSimbolos() {
 
     proximoEnderecoGlobal = 0;
     proximoEnderecoLocal = 0;
+    proximoEnderecoParametro = -3;
 
+    nivelMepa = 0;
+    topoEscopo = 0;
 }
 
 // Função que pesquisa identificadores globais e locais no código 
@@ -71,7 +83,7 @@ TNo *pesquisaIdentificador(char *id, int escopoAtual) {
 }
 
 // Função que insere os valores na tabela de símbolos/hash
-void insereIdentificador(char *id, Category categoria, int escopo, int endereco) {
+void insereIdentificador(char *id, Category categoria, int escopo, int endereco, int nivelMepa) {
      // verifica se o tamanho do vetor é de 16 caracteres.
     if (strlen(id) > 15) {
         printf("Erro: identificador excede o limite permitido.\n");
@@ -103,6 +115,8 @@ void insereIdentificador(char *id, Category categoria, int escopo, int endereco)
     novo->categoria = categoria;
     novo->escopo = escopo;
     novo->endereco = endereco;
+    novo->nivelMepa = nivelMepa;
+    novo->rotulo = -1;
 
     // inserindo no início da lista encadeada
     novo->prox = tabelaSimbolos.entradas[hash];
@@ -141,7 +155,11 @@ void imprimeTabSimbolos() {
                     break;
             }
 
-            printf("Escopo: %d\n", atual->escopo);
+             printf(
+                "Escopo: %d | Nivel MEPA: %d\n",
+                atual->escopo,
+                atual->nivelMepa
+            );
 
             atual = atual->prox;
         }
@@ -164,7 +182,11 @@ for(int i = 0; i < PRIME_NUMER; i++) {
 }
 
 // Função que obtém o próximo endereço de memória disponível baseado no escopo (local ou global)
-int obterProximoEndereco() {
+int obterProximoEndereco(Category categoria) {
+
+    if (categoria == Parametro) {
+        return proximoEnderecoParametro--;
+    }
 
     if (escopoAtual == 0) {
         return proximoEnderecoGlobal++;
@@ -175,30 +197,44 @@ int obterProximoEndereco() {
 
 // Função responsável para entrar em um próximo escopo (local ou global)
 void entrarEscopo() {
+    if (topoEscopo >= MAX_ESCOPOS) {
+        printf("Erro: limite de escopos excedido.\n");
+        exit(1);
+    }
+
+    escoposAnteriores[topoEscopo++] = escopoAtual;
+
     escopoAtual = proximoEscopo++;
+
     proximoEnderecoLocal = 0;
+    proximoEnderecoParametro = -3;
 }
 
 // Função responsável para sair do escopo atual e retornar ao anterior (local ou global)
 void sairEscopo() {
-    escopoAtual = 0;
-    proximoEnderecoLocal = 0;
+    if (topoEscopo <= 0) {
+        return;
+    }
+
+    escopoAtual = escoposAnteriores[--topoEscopo];
 }
 
 // Função que declara um identificador na tabela de símbolos
 void declaraIdentificador(char *id, Category categoria) {
 
-   int endereco = -1;
+    int endereco = -1;
 
-    if (categoria == Variavel || categoria == Parametro) {
-        endereco = obterProximoEndereco();
+    if (categoria == Variavel ||
+        categoria == Parametro) {
+
+        endereco = obterProximoEndereco(categoria);
     }
 
-    // inserindo o identificador na tabela de símbolos, jutno de seu nome, categoria, escopo e endereço.
     insereIdentificador(
         id,
         categoria,
         escopoAtual,
-        endereco
+        endereco,
+        nivelMepa
     );
 }

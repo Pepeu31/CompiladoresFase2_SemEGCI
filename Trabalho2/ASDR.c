@@ -18,6 +18,12 @@ int novoRotulo() {
     return proximoRotulo++;
 }
 
+int calcularNivelAcesso(TNo *identificador) {
+    return nivelMepa - identificador->nivelMepa;
+}
+
+int nivelMepa = 0;
+
 // prototipacao de funcoes
 void programa(); 
 void bloco();
@@ -309,9 +315,13 @@ void declaracao_de_funcao() {
     declaraIdentificador(nomeFuncao, Funcao);
 
     entrarEscopo();
+    nivelMepa++;
+
     parametros_formais();
     declaracao_variaveis();
     comando_composto();
+    
+    nivelMepa--;
     sairEscopo();
 }
 
@@ -326,9 +336,13 @@ void declaracao_de_procedimento() {
     declaraIdentificador(nomeProcedimento, Procedimento);
 
     entrarEscopo();
+    nivelMepa++;
+
     parametros_formais();
     declaracao_variaveis();
     comando_composto();
+
+    nivelMepa--;
     sairEscopo();
 }
 
@@ -453,7 +467,9 @@ void comando_atribuicao() {
     consome(ATRIBUICAO);
     expressao();
     // armazena o resultado da expressão na variável
-    printf("ARMZ 0,%d\n", identificador->endereco);
+    printf("ARMZ %d,%d\n",
+       calcularNivelAcesso(identificador),
+       identificador->endereco);
 }
 
 // <comando_entrada> ::= leia ‘(’ identificador { ‘,’ identificador } ‘)’
@@ -750,7 +766,9 @@ void fator() {
                  identificador->categoria == Parametro) {
 
             // carrega o valor da variável
-            printf("CRVL 0,%d\n", identificador->endereco);
+           printf("CRVL %d,%d\n",
+            calcularNivelAcesso(identificador),
+            identificador->endereco);
         }
 
         // sem um parênteses, pode ser variável ou parâmetro
