@@ -1,0 +1,12 @@
+algoritmo teste2;
+
+var
+    a, b, resultado1, resultado2: inteiro;
+
+inicio
+    a := 20;
+    b := 4;
+    resultado1 := (a - b) * 2;
+    resultado2 := a div b;
+    escreva(resultado1, resultado2)
+fim.

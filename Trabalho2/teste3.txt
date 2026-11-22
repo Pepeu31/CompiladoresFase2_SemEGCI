@@ -1,24 +1,11 @@
 algoritmo teste1;
 
 var
-    x, y, resultado: inteiro;
+    a, b, resultado: inteiro;
 
 inicio
-    x := 10;
-    y := 5;
-    resultado := x + y * 2;
-
-    escreva(x, y, resultado);
-
-    se resultado > 15 entao
-        escreva(resultado)
-    senao
-        escreva(x);
-
-    enquanto x > 0 faca
-    inicio
-        x := x - 1
-    fim;
-
-    escreva(x)
+    a := 10;
+    b := 5;
+    resultado := a + b * 2;
+    escreva(a, b, resultado)
 fim.

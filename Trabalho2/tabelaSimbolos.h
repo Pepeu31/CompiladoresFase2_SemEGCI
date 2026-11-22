@@ -53,4 +53,4 @@ extern int proximoEscopo;
 extern int proximoEnderecoGlobal;
 extern int proximoEnderecoLocal;
 extern int nivelMepa;
-extern int proximoEnderecoParametro
+extern int proximoEnderecoParametro;

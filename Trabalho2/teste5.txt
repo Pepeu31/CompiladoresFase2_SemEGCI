@@ -1,0 +1,21 @@
+algoritmo teste3;
+
+var
+    a, b, resultado: inteiro;
+
+procedimento calcular()
+var
+    x, y: inteiro;
+inicio
+    x := 20;
+    y := 3;
+    resultado := x + y * 2;
+    escreva(x, y, resultado)
+fim
+
+inicio
+    a := 10;
+    b := 5;
+    calcular();
+    escreva(a, b, resultado)
+fim.

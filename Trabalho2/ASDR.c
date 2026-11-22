@@ -17,6 +17,7 @@ int quantidadeVariaveisLocais = 0;
 int proximoRotulo = 1;
 int quantidadeParametros = 0;
 int ordemParametroAtual = 0;
+TNo *funcaoAtual = NULL;
 
 int novoRotulo() {
     return proximoRotulo++;
@@ -204,7 +205,7 @@ void programa(){
     consome(PONTO);
 
     if(quantidadeVariaveisGlobais > 0) {
-        printf("DMEN %d\n", quantidadeVariaveisGlobais);
+        printf("DMEM %d\n", quantidadeVariaveisGlobais);
     }
     printf("PARA\n");
 }
@@ -313,27 +314,72 @@ void declaracao_de_rotinas() {
 
 // <declaração_de_função> ::= funcao <tipo> identificador <parametros_formais> <declaracao_de_variaveis> <comando_composto>
 void declaracao_de_funcao() {
+
     char nomeFuncao[16];
+
+    int L1 = novoRotulo();
+    int L2 = novoRotulo();
 
     consome(FUNCAO);
     tipo();
 
     strcpy(nomeFuncao, info_atomo.atributo.id);
     consome(IDENTIFICADOR);
+
+    // Declara a função no escopo em que foi definida.
     declaraIdentificador(nomeFuncao, Funcao);
+
+    TNo *funcao = pesquisaIdentificador(nomeFuncao, escopoAtual);
+
+    funcao->rotulo = L2;
+
+    // Pula o corpo da função durante a execução principal.
+    printf("DSVS L%d\n", L1);
+
+    // Entrada da função.
+    printf("L%d:NADA\n", L2);
+    printf("ENPR\n");
 
     entrarEscopo();
     nivelMepa++;
 
+    // variavies responsaveis por salvar os contadores e o contexto da rotina anterior,
+    int variaveisLocaisAnteriores = quantidadeVariaveisLocais;
+    int parametrosAnteriores = quantidadeParametros;
+    TNo *funcaoAnterior = funcaoAtual;
+
     quantidadeVariaveisLocais = 0;
+    quantidadeParametros = 0;
+
+    funcaoAtual = funcao;
+
     parametros_formais();
+
+    funcao->quantidadeParametros = quantidadeParametros;
+
     declaracao_variaveis();
+
     comando_composto();
-    
+
+    // Libera as variáveis locais.
+    if (quantidadeVariaveisLocais > 0) {
+        printf("DMEM %d\n", quantidadeVariaveisLocais);
+    }
+
+    printf("RTPR %d\n", quantidadeParametros);
+
+    funcaoAtual = funcaoAnterior;
+
     nivelMepa--;
     sairEscopo();
-}
 
+    // restaurando os contadores da rotina anterior
+    quantidadeVariaveisLocais = variaveisLocaisAnteriores;
+    quantidadeParametros = parametrosAnteriores;
+
+    // Continuação do programa.
+    printf("L%d:NADA\n", L1);
+}
 // <declaracao_de_procedimento> ::= procedimento identificador <parametros_formais> <declaracao_de_variaveis> <comando_composto>
 // <declaração_de_procedimento>
 void declaracao_de_procedimento() {
@@ -364,11 +410,18 @@ void declaracao_de_procedimento() {
     entrarEscopo();
     nivelMepa++;
 
+    // variavies responsaveis por salvar os contadores e o contexto da rotina anterior
+    int variaveisLocaisAnteriores = quantidadeVariaveisLocais;
+    int parametrosAnteriores = quantidadeParametros;
+    TNo *funcaoAnterior = funcaoAtual;
+
+    funcaoAtual = NULL;
+
     quantidadeVariaveisLocais = 0;
     quantidadeParametros = 0;
 
     parametros_formais();
-
+    procedimento->quantidadeParametros = quantidadeParametros;
     declaracao_variaveis();
     comando_composto();
 
@@ -380,6 +433,11 @@ void declaracao_de_procedimento() {
 
     nivelMepa--;
     sairEscopo();
+
+    // Restaura os contadores da rotina anterior.
+    quantidadeVariaveisLocais = variaveisLocaisAnteriores;
+    quantidadeParametros = parametrosAnteriores;
+    funcaoAtual = funcaoAnterior;
 
     printf("L%d:NADA\n", L1);
 }
@@ -483,14 +541,15 @@ void comando() {
 
 // <comando_atribuição> ::= identificador ‘:=’ <expressão>
 void comando_atribuicao() {
-    // guardando o nome do identificador antes de consumir ele
+
     char id[16];
+
     strcpy(id, info_atomo.atributo.id);
 
-    // verificando se o identificador foi realmente declarado
     TNo *identificador = pesquisaIdentificador(id, escopoAtual);
 
     if (identificador == NULL) {
+
         printf("# %d: erro semantico: identificador '%s' nao declarado\n",
                info_atomo.linha, id);
 
@@ -499,9 +558,12 @@ void comando_atribuicao() {
         exit(1);
     }
 
-    // verificando se é uma variável ou um parâmetro
+    // Verifica se o identificador pode receber atribuicao.
     if (identificador->categoria != Variavel &&
-        identificador->categoria != Parametro) {
+        identificador->categoria != Parametro &&
+        !(identificador->categoria == Funcao &&
+          funcaoAtual != NULL &&
+          strcmp(identificador->ID, funcaoAtual->ID) == 0)) {
 
         printf("# %d: erro semantico: identificador '%s' nao pode receber atribuicao\n",
                info_atomo.linha, id);
@@ -511,25 +573,36 @@ void comando_atribuicao() {
         exit(1);
     }
 
-
     consome(IDENTIFICADOR);
     consome(ATRIBUICAO);
+
     expressao();
-    // armazena o resultado da expressão na variável
-    if (identificador->categoria == Parametro &&
-        identificador->passagemReferencia == 1) {
+
+    // Atribuicao ao resultado da propria funcao.
+    if (identificador->categoria == Funcao) {
+
+        printf("ARMZ 0,-1\n");
+
+    }
+    // Parametro passado por referencia.
+    else if (identificador->categoria == Parametro &&
+             identificador->passagemReferencia == 1) {
 
         printf("ARMI %d,%d\n",
-        calcularNivelAcesso(identificador),
-        identificador->endereco);
+               calcularNivelAcesso(identificador),
+               identificador->endereco);
 
-    } else {
+    }
+    // Variavel ou parametro passado por valor.
+    else {
 
         printf("ARMZ %d,%d\n",
-        calcularNivelAcesso(identificador),
-        identificador->endereco);
+               calcularNivelAcesso(identificador),
+               identificador->endereco);
     }
 }
+
+
 
 // <comando_entrada> ::= leia ‘(’ identificador { ‘,’ identificador } ‘)’
 void comando_entrada() {
@@ -676,24 +749,21 @@ void comando_repeticao() {
 }
 
 // <chamada_procedimento> ::= identificador [ ‘(’ <lista_expressão> ‘)’ ]
+
 void chamada_procedimento() {
+
     char id[16];
+    int quantidadeArgumentos = 0;
 
     strcpy(id, info_atomo.atributo.id);
 
-    TNo *identificador = pesquisaIdentificador(id, escopoAtual);
+    TNo *identificador =
+        pesquisaIdentificador(id, escopoAtual);
 
-    if (identificador == NULL) {
-        printf("# %d: erro semantico: identificador '%s' nao declarado\n",
-               info_atomo.linha, id);
+    if (identificador == NULL ||
+        identificador->categoria != Procedimento) {
 
-        free(buffer_inicio);
-        liberaTabSimbolos();
-        exit(1);
-    }
-
-    if (identificador->categoria != Procedimento) {
-        printf("# %d: erro semantico: identificador '%s' nao e um procedimento\n",
+        printf("# %d: erro semantico: identificador '%s' nao e um procedimento declarado\n",
                info_atomo.linha, id);
 
         free(buffer_inicio);
@@ -704,20 +774,38 @@ void chamada_procedimento() {
     consome(IDENTIFICADOR);
 
     if (lookahead == ABR_PARENTESES) {
+
         consome(ABR_PARENTESES);
 
-        expressao();
+        if (lookahead != FECH_PARENTESES) {
 
-        while (lookahead == VIRGULA) {
-            consome(VIRGULA);
             expressao();
+            quantidadeArgumentos++;
+
+            while (lookahead == VIRGULA) {
+                consome(VIRGULA);
+                expressao();
+                quantidadeArgumentos++;
+            }
         }
 
         consome(FECH_PARENTESES);
     }
 
+    if (quantidadeArgumentos !=
+        identificador->quantidadeParametros) {
+
+        printf("# %d: erro semantico: quantidade incorreta de argumentos em '%s'\n",
+               info_atomo.linha, id);
+
+        free(buffer_inicio);
+        liberaTabSimbolos();
+        exit(1);
+    }
+
     printf("CHPR L%d\n", identificador->rotulo);
 }
+
 
 // <lista_expressão> ::= <expressão> { ‘,’ <expressão> }
 void lista_expressao() {
@@ -853,17 +941,34 @@ void operador_multiplicacao() {
 
 // <fator> ::= identificador [ ‘(’ <lista_expressão> ‘)’ ] | constint | constchar |‘(’ <expressão> ‘)’ | ( ‘+’ | ‘-’ | nao ) <fator> | verdadeiro | falso
 
+
 void fator() {
 
-   if(lookahead == IDENTIFICADOR) {
+    if (lookahead == IDENTIFICADOR) {
 
-    char id[16];
-    strcpy(id, info_atomo.atributo.id);
+        char id[16];
+        strcpy(id, info_atomo.atributo.id);
 
-    TNo *identificador = pesquisaIdentificador(id, escopoAtual);
+        TNo *identificador = pesquisaIdentificador(id, escopoAtual);
 
-    if (identificador == NULL) {
-        printf("# %d: erro semantico: identificador '%s' nao declarado\n",
+        if (identificador == NULL) {
+            printf("# %d: erro semantico: identificador '%s' nao declarado\n",
+                   info_atomo.linha, id);
+
+            free(buffer_inicio);
+            liberaTabSimbolos();
+            exit(1);
+        }
+
+        consome(IDENTIFICADOR);
+
+        // Chamada de funcao.
+if (lookahead == ABR_PARENTESES) {
+
+    // Verifica se o identificador pertence à categoria função.
+    if (identificador->categoria != Funcao) {
+
+        printf("# %d: erro semantico: identificador '%s' nao e uma funcao\n",
                info_atomo.linha, id);
 
         free(buffer_inicio);
@@ -871,48 +976,87 @@ void fator() {
         exit(1);
     }
 
-    consome(IDENTIFICADOR);
+    // Inicializa a quantidade de argumentos enviados à função.
+    int quantidadeArgumentos = 0;
 
-    if (lookahead == ABR_PARENTESES) {
+    // Consome o parêntese de abertura.
+    consome(ABR_PARENTESES);
 
-            // Apenas funções podem ser utilizadas como fatores com chamada
-            if (identificador->categoria != Funcao) {
-                printf("# %d: erro semantico: identificador '%s' nao e uma funcao\n",
-                       info_atomo.linha, id);
+    // Verifica se existem argumentos na chamada.
+    if (lookahead != FECH_PARENTESES) {
 
-                free(buffer_inicio);
-                liberaTabSimbolos();
-                exit(1);
-            }
+        // Analisa a primeira expressão enviada à função.
+        expressao();
 
-            consome(ABR_PARENTESES);
-            lista_expressao();
-            consome(FECH_PARENTESES);
+        quantidadeArgumentos++;
+
+        // Analisa os demais argumentos separados por vírgula.
+        while (lookahead == VIRGULA) {
+
+            consome(VIRGULA);
+
+            expressao();
+
+            quantidadeArgumentos++;
+        }
+    }
+
+    // Consome o parêntese de fechamento.
+    consome(FECH_PARENTESES);
+
+    // Verifica se a quantidade de argumentos corresponde a quantidade de parametro na função
+    if (quantidadeArgumentos != identificador->quantidadeParametros) {
+
+        printf("# %d: erro semantico: quantidade incorreta de argumentos em '%s'\n",
+               info_atomo.linha, id);
+
+        free(buffer_inicio);
+        liberaTabSimbolos();
+        exit(1);
+    }
+
+    // Gera a chamada da função na máquina MEPA.
+    printf("CHPR L%d\n", identificador->rotulo);
+}
+
+        // Chamada de funcao sem parenteses.
+        else if (identificador->categoria == Funcao) {
+
+        // Verifica se a função possui parâmetros declarados.
+        if (identificador->quantidadeParametros != 0) {
+
+            printf("# %d: erro semantico: funcao '%s' exige argumentos\n",
+            info_atomo.linha, id);
+
+            free(buffer_inicio);
+            liberaTabSimbolos();
+            exit(1);
         }
 
-        // caso a condição seja uma variável ou parâmetro
-        else if (identificador->categoria == Variavel ||
-                 identificador->categoria == Parametro) {
+        // Gera a chamada da função sem argumentos.
+        printf("CHPR L%d\n", identificador->rotulo);
+    }
 
-            // carrega o valor da variável
-          if (identificador->categoria == Parametro &&
-             identificador->passagemReferencia == 1) {
+        // Variaveis e parametros.
+        else if (identificador->categoria == Variavel ||
+            identificador->categoria == Parametro) {
+
+        if (identificador->categoria == Parametro &&
+            identificador->passagemReferencia == 1) {
 
             printf("CRVI %d,%d\n",
-            calcularNivelAcesso(identificador),
-            identificador->endereco);
+                    calcularNivelAcesso(identificador),
+                    identificador->endereco);
 
         } else {
 
             printf("CRVL %d,%d\n",
-            calcularNivelAcesso(identificador),
-            identificador->endereco);
+                calcularNivelAcesso(identificador),
+                identificador->endereco);
+            }
         }
-    }
 
-        // sem um parênteses, pode ser variável ou parâmetro
-        else if (identificador->categoria != Variavel &&
-                 identificador->categoria != Parametro) {
+        else {
 
             printf("# %d: erro semantico: identificador '%s' nao pode ser utilizado como variavel\n",
                    info_atomo.linha, id);
@@ -921,28 +1065,74 @@ void fator() {
             liberaTabSimbolos();
             exit(1);
         }
-    } else if(lookahead == CONSTINT) {
+    }
+
+    else if (lookahead == CONSTINT) {
+
         printf("CRCT %d\n", info_atomo.atributo.numero);
         consome(CONSTINT);
-    } else if(lookahead == CONSTCHAR) {
+
+    }
+
+    // reconhece uma constante do tipo caractere.
+    else if (lookahead == CONSTCHAR) {
+
+        printf("CRCT %d\n", (unsigned char)info_atomo.atributo.ch);
         consome(CONSTCHAR);
-    } else if(lookahead == ABR_PARENTESES) {
+    }
+
+    else if (lookahead == ABR_PARENTESES) {
+
         consome(ABR_PARENTESES);
         expressao();
         consome(FECH_PARENTESES);
-    } else if(lookahead == SOMA || lookahead == SUBTR || lookahead == NAO) {
+
+    }
+
+    else if (lookahead == SOMA ||
+             lookahead == SUBTR ||
+            lookahead == NAO) {
+        
+        TAtomo operador = lookahead;
+
         consome(lookahead);
         fator();
-    } else if(lookahead == VERDADEIRO) {
+
+        // aplicando a subtração do sinal do valor na pilha.
+        if (operador == SUBTR) {
+            printf("INVR\n");
+        }
+
+        // aplicando a negação lógica do valor na pilha.
+        else if (operador == NAO) {
+            printf("NEGA\n");
+        }
+    }
+
+    else if (lookahead == VERDADEIRO) {
+
+        // representa verdadeiro pelo valor 1 na máquina MEPA
+        printf("CRCT 1\n");
         consome(VERDADEIRO);
-    } else if(lookahead == FALSO) {
+
+    }
+
+    else if (lookahead == FALSO) {
+        
+        // representa falso pelo valor 0 na máquina MEPA
+        printf("CRCT 0\n");
         consome(FALSO);
-    } else {
-        printf("# %d:erro sintatico, esperado [fator] encontrado [%s]\n",
+
+    }
+
+    else {
+
+        printf("# %d: erro sintatico, esperado [fator] encontrado [%s]\n",
                info_atomo.linha,
                strAtomo[lookahead]);
-               free(buffer_inicio);
-               liberaTabSimbolos();
+
+        free(buffer_inicio);
+        liberaTabSimbolos();
         exit(1);
     }
 }

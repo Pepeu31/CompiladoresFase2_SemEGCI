@@ -24,6 +24,9 @@ int nivelMepa = 0;
 #define MAX_ESCOPOS 100
 
 int escoposAnteriores[MAX_ESCOPOS];
+int enderecosLocaisAnteriores[MAX_ESCOPOS];
+int enderecosParametrosAnteriores[MAX_ESCOPOS];
+
 int topoEscopo = 0;
 
 
@@ -205,7 +208,15 @@ void entrarEscopo() {
         exit(1);
     }
 
-    escoposAnteriores[topoEscopo++] = escopoAtual;
+    escoposAnteriores[topoEscopo] = escopoAtual;
+
+    enderecosLocaisAnteriores[topoEscopo] =
+        proximoEnderecoLocal;
+
+    enderecosParametrosAnteriores[topoEscopo] =
+        proximoEnderecoParametro;
+
+    topoEscopo++;
 
     escopoAtual = proximoEscopo++;
 
@@ -219,7 +230,15 @@ void sairEscopo() {
         return;
     }
 
-    escopoAtual = escoposAnteriores[--topoEscopo];
+    topoEscopo--;
+
+    escopoAtual = escoposAnteriores[topoEscopo];
+
+    proximoEnderecoLocal =
+    enderecosLocaisAnteriores[topoEscopo];
+
+    proximoEnderecoParametro =
+    enderecosParametrosAnteriores[topoEscopo];
 }
 
 // Função que declara um identificador na tabela de símbolos
