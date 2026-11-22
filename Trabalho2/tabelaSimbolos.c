@@ -117,6 +117,9 @@ void insereIdentificador(char *id, Category categoria, int escopo, int endereco,
     novo->endereco = endereco;
     novo->nivelMepa = nivelMepa;
     novo->rotulo = -1;
+    novo->passagemReferencia = 0;
+    novo->quantidadeParametros = 0;
+    novo->ordemParametro = -1;
 
     // inserindo no início da lista encadeada
     novo->prox = tabelaSimbolos.entradas[hash];

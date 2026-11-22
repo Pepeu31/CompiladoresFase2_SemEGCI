@@ -19,6 +19,9 @@ typedef struct _TNo{
     int escopo;
     int nivelMepa;  
     int rotulo;
+    int passagemReferencia;
+    int quantidadeParametros;
+    int ordemParametro;
     // aqui você deve declarar os outros campos que julgar necessário para
     // armazenar os identificadores
     struct _TNo *prox;
@@ -42,7 +45,7 @@ void declaraIdentificador(
     Category categoria
 );
 
-int obterProximoEndereco();
+int obterProximoEndereco(Category categoria);
 int hashMack(char *s);
 
 extern int escopoAtual;
@@ -50,3 +53,4 @@ extern int proximoEscopo;
 extern int proximoEnderecoGlobal;
 extern int proximoEnderecoLocal;
 extern int nivelMepa;
+extern int proximoEnderecoParametro

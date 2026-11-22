@@ -4,6 +4,7 @@
 #include "tabelaSimbolos.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h> // Para utilizar o strcpy
 
 
 // variaveis globais do analisador sintatico
@@ -11,8 +12,11 @@ TAtomo lookahead;
 TInfoAtomo info_atomo;
 TInfoAtomo next_info_atomo;
 int quantidadeVariaveisGlobais = 0;
+int quantidadeVariaveisLocais = 0;
 
 int proximoRotulo = 1;
+int quantidadeParametros = 0;
+int ordemParametroAtual = 0;
 
 int novoRotulo() {
     return proximoRotulo++;
@@ -22,15 +26,13 @@ int calcularNivelAcesso(TNo *identificador) {
     return nivelMepa - identificador->nivelMepa;
 }
 
-int nivelMepa = 0;
-
 // prototipacao de funcoes
 void programa(); 
 void bloco();
 void declaracao_variaveis();
 void declaracao_de_rotinas();
 void comando_composto();
-void lista_variaveis(Category categoria);
+void lista_variaveis(Category categoria, int passagemReferencia);
 void declaracao_de_funcao();
 void declaracao_de_procedimento();
 void tipo();
@@ -200,6 +202,10 @@ void programa(){
     consome(PONTOE_VIRGULA);
     bloco();
     consome(PONTO);
+
+    if(quantidadeVariaveisGlobais > 0) {
+        printf("DMEN %d\n", quantidadeVariaveisGlobais);
+    }
     printf("PARA\n");
 }
 
@@ -219,51 +225,43 @@ void bloco() {
 void declaracao_variaveis() {
     if(lookahead == VAR) {
         consome(VAR);
-        lista_variaveis(Variavel);
+        lista_variaveis(Variavel, 0);
         consome(PONTOE_VIRGULA);
 
         while(lookahead == IDENTIFICADOR) {
-            lista_variaveis(Variavel);
+            lista_variaveis(Variavel, 0);
             consome(PONTOE_VIRGULA);
         }
     }
 
-    // reserva espaço para as variáveis globais (AMEM)
+    // reserva espaço para as variáveis globais 
     if (escopoAtual == 0 && quantidadeVariaveisGlobais > 0) {
         printf("AMEM %d\n", quantidadeVariaveisGlobais);
+    }
+
+    // reserva espaço para variáveis locais.
+    if (escopoAtual != 0 && quantidadeVariaveisLocais > 0) {
+        printf("AMEM %d\n", quantidadeVariaveisLocais);
     }
     
 }
 
 //<lista_variaveis> ::= identificador { ‘,’ identificador } ‘:’ <tipo>
-void lista_variaveis(Category categoria) {
+void lista_variaveis(Category categoria, int passagemReferencia) {
     char identificadores[100][16];
     int quantidade = 0;
 
-    // verifica se a quantidade de identificadores exedeu o seu limite maximo (no caso, de 0 até 99))
-    if (quantidade >= 100) {
-    printf("# %d: erro: quantidade excessiva de identificadores\n",
-           info_atomo.linha);
-
-    free(buffer_inicio);
-    liberaTabSimbolos();
-    exit(1);
-    }
-
-    // reconhece e armazena o primeiro identificador
     strcpy(identificadores[quantidade], info_atomo.atributo.id);
     quantidade++;
 
     consome(IDENTIFICADOR);
 
-    // reconhece os demais identificadores
     while (lookahead == VIRGULA) {
-
         consome(VIRGULA);
 
         if (quantidade >= 100) {
             printf("# %d: erro: quantidade excessiva de identificadores\n",
-            info_atomo.linha);
+                   info_atomo.linha);
 
             free(buffer_inicio);
             liberaTabSimbolos();
@@ -276,19 +274,29 @@ void lista_variaveis(Category categoria) {
         consome(IDENTIFICADOR);
     }
 
-    // Reconhece os dois pontos e o tipo
     consome(DOIS_PONTOS);
     tipo();
 
-    // declara e insere os identificadores na tabela de símbolos
     for (int i = 0; i < quantidade; i++) {
 
-    declaraIdentificador(identificadores[i], categoria);
+        declaraIdentificador(identificadores[i], categoria);
 
-    if (escopoAtual == 0 && categoria == Variavel) {
-        quantidadeVariaveisGlobais++;
+        if (categoria == Parametro) {
+            TNo *no = pesquisaIdentificador(
+                identificadores[i], escopoAtual
+            );
+
+            no->passagemReferencia = passagemReferencia;
+        }
+
+        if (categoria == Variavel) {
+            if (escopoAtual == 0) {
+                quantidadeVariaveisGlobais++;
+            } else {
+                quantidadeVariaveisLocais++;
+            }
+        }
     }
-}
 }
 
 // <declaracao_de_rotinas> ::= { <declaração_de_função>|<declaração_de_procedimento> }
@@ -317,6 +325,7 @@ void declaracao_de_funcao() {
     entrarEscopo();
     nivelMepa++;
 
+    quantidadeVariaveisLocais = 0;
     parametros_formais();
     declaracao_variaveis();
     comando_composto();
@@ -326,6 +335,7 @@ void declaracao_de_funcao() {
 }
 
 // <declaracao_de_procedimento> ::= procedimento identificador <parametros_formais> <declaracao_de_variaveis> <comando_composto>
+// <declaração_de_procedimento>
 void declaracao_de_procedimento() {
     char nomeProcedimento[16];
 
@@ -333,17 +343,45 @@ void declaracao_de_procedimento() {
 
     strcpy(nomeProcedimento, info_atomo.atributo.id);
     consome(IDENTIFICADOR);
+
     declaraIdentificador(nomeProcedimento, Procedimento);
+
+    TNo *procedimento =
+        pesquisaIdentificador(nomeProcedimento, escopoAtual);
+
+    int L1 = novoRotulo();
+    int L2 = novoRotulo();
+
+    procedimento->rotulo = L2;
+
+    // pula o procedimento
+    printf("DSVS L%d\n", L1);
+
+    // entrada do procedimento
+    printf("L%d:NADA\n", L2);
+    printf("ENPR\n");
 
     entrarEscopo();
     nivelMepa++;
 
+    quantidadeVariaveisLocais = 0;
+    quantidadeParametros = 0;
+
     parametros_formais();
+
     declaracao_variaveis();
     comando_composto();
 
+    if (quantidadeVariaveisLocais > 0) {
+        printf("DMEM %d\n", quantidadeVariaveisLocais);
+    }
+
+    printf("RTPR %d\n", quantidadeParametros);
+
     nivelMepa--;
     sairEscopo();
+
+    printf("L%d:NADA\n", L1);
 }
 
 // <tipo> ::= caractere | inteiro | logico
@@ -380,10 +418,21 @@ void parametros_formais(){
 
 // <parâmetro_formal> ::= [var] <lista_variaveis>
 void parametro_formal() {
-    if(lookahead == VAR) {
+    int porReferencia = 0;
+
+    if (lookahead == VAR) {
+        porReferencia = 1;
         consome(VAR);
     }
-    lista_variaveis(Parametro);
+
+    int quantidadeAntes = proximoEnderecoParametro;
+
+    lista_variaveis(Parametro, porReferencia);
+
+    int quantidadeDeclarada =
+        quantidadeAntes - proximoEnderecoParametro;
+
+    quantidadeParametros += quantidadeDeclarada;
 }
 
 // <comando_composto> ::= inicio <comando> { ‘;’ <comando> } fim
@@ -467,9 +516,19 @@ void comando_atribuicao() {
     consome(ATRIBUICAO);
     expressao();
     // armazena o resultado da expressão na variável
-    printf("ARMZ %d,%d\n",
-       calcularNivelAcesso(identificador),
-       identificador->endereco);
+    if (identificador->categoria == Parametro &&
+        identificador->passagemReferencia == 1) {
+
+        printf("ARMI %d,%d\n",
+        calcularNivelAcesso(identificador),
+        identificador->endereco);
+
+    } else {
+
+        printf("ARMZ %d,%d\n",
+        calcularNivelAcesso(identificador),
+        identificador->endereco);
+    }
 }
 
 // <comando_entrada> ::= leia ‘(’ identificador { ‘,’ identificador } ‘)’
@@ -504,6 +563,21 @@ void comando_entrada() {
         exit(1);
     }
 
+    printf("LEIT\n");
+    if (identificador->categoria == Parametro &&
+    identificador->passagemReferencia == 1) {
+
+        printf("ARMI %d,%d\n",
+        calcularNivelAcesso(identificador),
+        identificador->endereco);
+
+    } else {
+
+        printf("ARMZ %d,%d\n",
+        calcularNivelAcesso(identificador),
+        identificador->endereco);
+    }
+
     consome(IDENTIFICADOR);
 
     // verifica os demais identificadores
@@ -532,12 +606,26 @@ void comando_entrada() {
             liberaTabSimbolos();
             exit(1);
         }
+        
+        printf("LEIT\n");
+        if (identificador->categoria == Parametro &&
+            identificador->passagemReferencia == 1) {
+
+            printf("ARMI %d,%d\n",
+            calcularNivelAcesso(identificador),
+            identificador->endereco);
+
+        } else {
+
+            printf("ARMZ %d,%d\n",
+            calcularNivelAcesso(identificador),
+            identificador->endereco);
+        }
 
         consome(IDENTIFICADOR);
     }
 
     consome(FECH_PARENTESES);
-    
 }
 
 // <comando_saida> ::= escreva ‘(’ <lista_expressão> ‘)’
@@ -560,11 +648,11 @@ void comando_condicional() {
     comando();
     if(lookahead == SENAO) {
         printf("DSVS L%d\n", L2);
-        printf("L%d:NADA", L1);
+        printf("L%d:NADA\n", L1);
         consome(SENAO);
 
         comando();
-        printf("L%d:NADA", L2);
+        printf("L%d:NADA\n", L2);
     }
     else {
         printf("L%d:NADA\n", L1);
@@ -590,9 +678,9 @@ void comando_repeticao() {
 // <chamada_procedimento> ::= identificador [ ‘(’ <lista_expressão> ‘)’ ]
 void chamada_procedimento() {
     char id[16];
+
     strcpy(id, info_atomo.atributo.id);
 
-    // verifica se o identificador foi realmente declarado
     TNo *identificador = pesquisaIdentificador(id, escopoAtual);
 
     if (identificador == NULL) {
@@ -604,7 +692,6 @@ void chamada_procedimento() {
         exit(1);
     }
 
-    // verifica se o identificador é um procedimento
     if (identificador->categoria != Procedimento) {
         printf("# %d: erro semantico: identificador '%s' nao e um procedimento\n",
                info_atomo.linha, id);
@@ -616,11 +703,20 @@ void chamada_procedimento() {
 
     consome(IDENTIFICADOR);
 
-    if(lookahead == ABR_PARENTESES) {
+    if (lookahead == ABR_PARENTESES) {
         consome(ABR_PARENTESES);
-        lista_expressao();
+
+        expressao();
+
+        while (lookahead == VIRGULA) {
+            consome(VIRGULA);
+            expressao();
+        }
+
         consome(FECH_PARENTESES);
     }
+
+    printf("CHPR L%d\n", identificador->rotulo);
 }
 
 // <lista_expressão> ::= <expressão> { ‘,’ <expressão> }
@@ -637,45 +733,75 @@ void lista_expressao() {
 // <expressão> ::= <expressão_simples> [ <operador_relacional> <expressão_simples> ]
 void expressao() {
     expressao_simples();
-    if(lookahead == DIFERENTE || lookahead == MENOR || lookahead == MENOR_IGUAL || lookahead == MAIOR_IGUAL || lookahead == MAIOR || lookahead == IGUAL) {
+
+    if (lookahead == DIFERENTE ||
+        lookahead == MENOR ||
+        lookahead == MENOR_IGUAL ||
+        lookahead == MAIOR_IGUAL ||
+        lookahead == MAIOR ||
+        lookahead == IGUAL) {
+
+        TAtomo operador = lookahead;
+
         operador_relacional();
         expressao_simples();
+
+        // A comparação deve acontecer depois dos dois operandos.
+        switch (operador) {
+            case DIFERENTE: printf("CMDG\n"); break;
+            case MENOR: printf("CMME\n"); break;
+            case MENOR_IGUAL: printf("CMEG\n"); break;
+            case MAIOR_IGUAL: printf("CMAG\n"); break;
+            case MAIOR: printf("CMMA\n"); break;
+            case IGUAL: printf("CMIG\n"); break;
+            default: break;
+        }
     }
 }
-
 // <operador_relacional> ::= ‘<>’ | ‘<’ | ‘<=’ | ‘>=’ | ‘>’ | ‘=’
 void operador_relacional() {
 
     if(lookahead == DIFERENTE) {
         consome(DIFERENTE);
-         printf("CMDG\n");
+         
     } else if(lookahead == MENOR) {
         consome(MENOR);
-        printf("CMME\n");
+      
     } else if(lookahead == MENOR_IGUAL) {
         consome(MENOR_IGUAL);
-        printf("CMEG\n");
+      
     } else if(lookahead == MAIOR_IGUAL) {
         consome(MAIOR_IGUAL);
-        printf("CMAG\n");
+      
     } else if(lookahead == MAIOR) {
         consome(MAIOR);
-        printf("CMMA\n");
+     
     } else if(lookahead == IGUAL) {
         consome(IGUAL);
-        printf("CMIG\n");
+       
     }
 }
 
 // <expressão_simples> ::= <termo> { <operador_adição> <termo> }
 void expressao_simples() {
     termo();
-    while (lookahead == SOMA || lookahead == SUBTR || lookahead == MOD || lookahead == OU)
-    {
+
+    while (lookahead == SOMA || lookahead == SUBTR ||
+           lookahead == MOD || lookahead == OU) {
+
+        TAtomo operador = lookahead;
+
         operador_adicao();
         termo();
+
+        switch(operador) {
+            case SOMA: printf("SOMA\n"); break;
+            case SUBTR: printf("SUBT\n"); break;
+            case MOD: printf("MODI\n"); break;
+            case OU: printf("DISJ\n"); break;
+            default: break;
+        }
     }
-    
 }
 
 // <operador_adição> ::= ‘+’ | ‘-’ | mod | ou
@@ -683,28 +809,34 @@ void operador_adicao() {
 
     if(lookahead == SOMA) {
         consome(SOMA);
-        printf("SOMA\n");
     } else if(lookahead == SUBTR) {
         consome(SUBTR);
-        printf("SUBT\n");
     } else if(lookahead == MOD) {
         consome(MOD);
-         printf("MODI\n");
     } else if (lookahead == OU) {
         consome(OU);
-        printf("DISJ\n");
     }
 }
 
 // <termo> ::= <fator> { <operador_multiplicação> <fator> }
 void termo() {
     fator();
-    while (lookahead == MULT || lookahead == DIV || lookahead == E)
-    {
+
+    while (lookahead == MULT || lookahead == DIV ||
+           lookahead == E) {
+
+        TAtomo operador = lookahead;
+
         operador_multiplicacao();
         fator();
+
+        switch(operador) {
+            case MULT: printf("MULT\n"); break;
+            case DIV: printf("DIVI\n"); break;
+            case E: printf("CONJ\n"); break;
+            default: break;
+        }
     }
-    
 }
 
 // <operador_multiplicação> ::= ‘*’ | div | e
@@ -712,12 +844,9 @@ void operador_multiplicacao() {
 
     if(lookahead == MULT) {
         consome(MULT);
-        printf("MULT\n");
     } else if(lookahead == DIV) {
         consome(DIV);
-        printf("DIVI\n");
     } else if(lookahead == E) {
-        printf("CONJ\n");
         consome(E);
     }
 }
@@ -766,10 +895,20 @@ void fator() {
                  identificador->categoria == Parametro) {
 
             // carrega o valor da variável
-           printf("CRVL %d,%d\n",
+          if (identificador->categoria == Parametro &&
+             identificador->passagemReferencia == 1) {
+
+            printf("CRVI %d,%d\n",
+            calcularNivelAcesso(identificador),
+            identificador->endereco);
+
+        } else {
+
+            printf("CRVL %d,%d\n",
             calcularNivelAcesso(identificador),
             identificador->endereco);
         }
+    }
 
         // sem um parênteses, pode ser variável ou parâmetro
         else if (identificador->categoria != Variavel &&

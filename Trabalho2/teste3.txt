@@ -1,9 +1,24 @@
-algoritmo teste;
+algoritmo teste1;
 
 var
-    x: inteiro;
-    x: inteiro;
+    x, y, resultado: inteiro;
 
 inicio
-    escreva(10)
+    x := 10;
+    y := 5;
+    resultado := x + y * 2;
+
+    escreva(x, y, resultado);
+
+    se resultado > 15 entao
+        escreva(resultado)
+    senao
+        escreva(x);
+
+    enquanto x > 0 faca
+    inicio
+        x := x - 1
+    fim;
+
+    escreva(x)
 fim.
