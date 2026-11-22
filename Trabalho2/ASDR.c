@@ -10,6 +10,13 @@
 TAtomo lookahead;
 TInfoAtomo info_atomo;
 TInfoAtomo next_info_atomo;
+int quantidadeVariaveisGlobais = 0;
+
+int proximoRotulo = 1;
+
+int novoRotulo() {
+    return proximoRotulo++;
+}
 
 // prototipacao de funcoes
 void programa(); 
@@ -192,8 +199,12 @@ void programa(){
 
 // <bloco> ::= <declaração_variáveis> <declaração_de_rotinas> <comando_composto>
 void bloco() {
+    
     declaracao_variaveis();
+    int L1 = novoRotulo();
+    printf("DSVS L%d\n", L1);
     declaracao_de_rotinas();
+    printf("L%d:NADA\n", L1);
     comando_composto();
 }
 
@@ -209,6 +220,11 @@ void declaracao_variaveis() {
             lista_variaveis(Variavel);
             consome(PONTOE_VIRGULA);
         }
+    }
+
+    // reserva espaço para as variáveis globais (AMEM)
+    if (escopoAtual == 0 && quantidadeVariaveisGlobais > 0) {
+        printf("AMEM %d\n", quantidadeVariaveisGlobais);
     }
     
 }
@@ -260,8 +276,13 @@ void lista_variaveis(Category categoria) {
 
     // declara e insere os identificadores na tabela de símbolos
     for (int i = 0; i < quantidade; i++) {
-        declaraIdentificador(identificadores[i], categoria);
+
+    declaraIdentificador(identificadores[i], categoria);
+
+    if (escopoAtual == 0 && categoria == Variavel) {
+        quantidadeVariaveisGlobais++;
     }
+}
 }
 
 // <declaracao_de_rotinas> ::= { <declaração_de_função>|<declaração_de_procedimento> }
@@ -431,6 +452,8 @@ void comando_atribuicao() {
     consome(IDENTIFICADOR);
     consome(ATRIBUICAO);
     expressao();
+    // armazena o resultado da expressão na variável
+    printf("ARMZ 0,%d\n", identificador->endereco);
 }
 
 // <comando_entrada> ::= leia ‘(’ identificador { ‘,’ identificador } ‘)’
@@ -511,22 +534,41 @@ void comando_saida() {
 
 // <comando_condicional> ::= se <expressão> entao <comando> [ senao <comando> ]
 void comando_condicional() {
+    int L1 = novoRotulo();
+    int L2 = novoRotulo();
+
     consome(SE);
     expressao();
     consome(ENTAO);
+    printf("DSVF L%d\n", L1);
     comando();
     if(lookahead == SENAO) {
+        printf("DSVS L%d\n", L2);
+        printf("L%d:NADA", L1);
         consome(SENAO);
+
         comando();
+        printf("L%d:NADA", L2);
+    }
+    else {
+        printf("L%d:NADA\n", L1);
     }
 }
 
 // <comando_repeticao> ::= enquanto <expressão> faca <comando>
 void comando_repeticao() {
+    int L1 = novoRotulo();
+    int L2 = novoRotulo();
+
+    printf("L%d:NADA\n", L1);
     consome(ENQUANTO);
     expressao();
+
+    printf("DSVF L%d\n", L2);
     consome(FACA);
     comando();
+    printf("DSVS L%d\n", L1);
+    printf("L%d:NADA\n", L2);
 }
 
 // <chamada_procedimento> ::= identificador [ ‘(’ <lista_expressão> ‘)’ ]
@@ -590,16 +632,22 @@ void operador_relacional() {
 
     if(lookahead == DIFERENTE) {
         consome(DIFERENTE);
+         printf("CMDG\n");
     } else if(lookahead == MENOR) {
         consome(MENOR);
+        printf("CMME\n");
     } else if(lookahead == MENOR_IGUAL) {
         consome(MENOR_IGUAL);
+        printf("CMEG\n");
     } else if(lookahead == MAIOR_IGUAL) {
         consome(MAIOR_IGUAL);
+        printf("CMAG\n");
     } else if(lookahead == MAIOR) {
         consome(MAIOR);
+        printf("CMMA\n");
     } else if(lookahead == IGUAL) {
         consome(IGUAL);
+        printf("CMIG\n");
     }
 }
 
@@ -619,12 +667,16 @@ void operador_adicao() {
 
     if(lookahead == SOMA) {
         consome(SOMA);
+        printf("SOMA\n");
     } else if(lookahead == SUBTR) {
         consome(SUBTR);
+        printf("SUBT\n");
     } else if(lookahead == MOD) {
         consome(MOD);
+         printf("MODI\n");
     } else if (lookahead == OU) {
         consome(OU);
+        printf("DISJ\n");
     }
 }
 
@@ -644,9 +696,12 @@ void operador_multiplicacao() {
 
     if(lookahead == MULT) {
         consome(MULT);
+        printf("MULT\n");
     } else if(lookahead == DIV) {
         consome(DIV);
+        printf("DIVI\n");
     } else if(lookahead == E) {
+        printf("CONJ\n");
         consome(E);
     }
 }
@@ -690,7 +745,15 @@ void fator() {
             consome(FECH_PARENTESES);
         }
 
-        // Sem um parênteses, pode ser variável ou parâmetro
+        // caso a condição seja uma variável ou parâmetro
+        else if (identificador->categoria == Variavel ||
+                 identificador->categoria == Parametro) {
+
+            // carrega o valor da variável
+            printf("CRVL 0,%d\n", identificador->endereco);
+        }
+
+        // sem um parênteses, pode ser variável ou parâmetro
         else if (identificador->categoria != Variavel &&
                  identificador->categoria != Parametro) {
 
