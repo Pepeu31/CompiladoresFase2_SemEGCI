@@ -1,0 +1,11 @@
+algoritmo teste1;
+
+var
+    a, b, resultado: inteiro;
+
+inicio
+    a := 10;
+    b := 5;
+    resultado := a + b * 2;
+    escreva(a, b, resultado)
+fim.
