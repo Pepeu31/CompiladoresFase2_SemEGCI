@@ -1,0 +1,8 @@
+algoritmo teste1;
+var
+    a, b: inteiro;
+inicio
+    a := 20;
+    b := 30;
+    escreva(a, b)
+fim.

@@ -1,0 +1,17 @@
+algoritmo teste03;
+var
+    a, b: inteiro;
+inicio
+    a := 10;
+    b := 20;
+
+    se a < b entao
+        escreva(a)
+    senao
+        escreva(b);
+
+    se a = b entao
+        escreva(a)
+    senao
+        escreva(b)
+fim.

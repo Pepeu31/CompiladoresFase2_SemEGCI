@@ -1,0 +1,20 @@
+algoritmo teste20;
+var
+    total: inteiro;
+
+procedimento adicionar()
+inicio
+    total := total + 10
+fim
+
+procedimento multiplicar()
+inicio
+    total := total * 2
+fim
+
+inicio
+    total := 5;
+    adicionar;
+    multiplicar;
+    escreva(total)
+fim.

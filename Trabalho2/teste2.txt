@@ -1,4 +1,13 @@
-Algoritmo ex2;
-Inicio
-ESCREVA(maior ;
-Fim.
+algoritmo teste3;
+
+var
+    a, b, soma, subtracao, multiplicacao: inteiro;
+
+inicio
+    a := 15;
+    b := 3;
+    soma := a + b;
+    subtracao := a - b;
+    multiplicacao := a * b;
+    escreva(soma, subtracao, multiplicacao)
+fim.

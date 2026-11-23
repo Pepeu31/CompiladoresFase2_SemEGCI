@@ -17,6 +17,11 @@ typedef struct _TNo{
     int endereco;
     Category categoria;
     int escopo;
+    int nivelMepa;  
+    int rotulo;
+    int passagemReferencia;
+    int quantidadeParametros;
+    int ordemParametro;
     // aqui você deve declarar os outros campos que julgar necessário para
     // armazenar os identificadores
     struct _TNo *prox;
@@ -29,7 +34,7 @@ typedef struct {
 // declaração das funções 
 void iniciarTabelaSimbolos();
 TNo *pesquisaIdentificador(char *id, int escopoAtual);
-void insereIdentificador(char *id, Category categoria, int escopo, int endereco);
+void insereIdentificador(char *id, Category categoria, int escopo, int endereco, int nivelMepa);
 void imprimeTabSimbolos();
 void liberaTabSimbolos();
 
@@ -40,10 +45,12 @@ void declaraIdentificador(
     Category categoria
 );
 
-int obterProximoEndereco();
+int obterProximoEndereco(Category categoria);
 int hashMack(char *s);
 
 extern int escopoAtual;
 extern int proximoEscopo;
 extern int proximoEnderecoGlobal;
 extern int proximoEnderecoLocal;
+extern int nivelMepa;
+extern int proximoEnderecoParametro;
