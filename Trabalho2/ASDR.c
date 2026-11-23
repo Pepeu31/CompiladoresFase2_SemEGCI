@@ -24,7 +24,7 @@ int novoRotulo() {
 }
 
 int calcularNivelAcesso(TNo *identificador) {
-    return nivelMepa - identificador->nivelMepa;
+    return identificador->nivelMepa;
 }
 
 // prototipacao de funcoes
@@ -581,7 +581,9 @@ void comando_atribuicao() {
     // Atribuicao ao resultado da propria funcao.
     if (identificador->categoria == Funcao) {
 
-        printf("ARMZ 0,-1\n");
+        printf("ARMZ %d,%d\n",
+        calcularNivelAcesso(identificador),
+        identificador->endereco);
 
     }
     // Parametro passado por referencia.
@@ -597,8 +599,8 @@ void comando_atribuicao() {
     else {
 
         printf("ARMZ %d,%d\n",
-               calcularNivelAcesso(identificador),
-               identificador->endereco);
+        calcularNivelAcesso(identificador),
+        identificador->endereco);
     }
 }
 
@@ -1051,8 +1053,8 @@ if (lookahead == ABR_PARENTESES) {
         } else {
 
             printf("CRVL %d,%d\n",
-                calcularNivelAcesso(identificador),
-                identificador->endereco);
+            calcularNivelAcesso(identificador),
+            identificador->endereco);
             }
         }
 
